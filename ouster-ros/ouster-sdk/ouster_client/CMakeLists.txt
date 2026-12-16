@@ -73,6 +73,17 @@ target_include_directories(ouster_client
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty/spdlog>
 )
 
+# The bundled spdlog carries fmt 10.2.1, whose own FMT_STRING() calls inside format-inl.h are
+# rejected by a C++20/23 clang: "call to consteval function
+# 'fmt::basic_format_string<...>::basic_format_string<FMT_COMPILE_STRING, 0>' is not a constant
+# expression". fmt wraps its FMT_CONSTEVAL definition in #ifndef exactly so a toolchain where
+# consteval misbehaves can define it away -- its own comment there names MSVC before 16.10 and
+# Apple clang before 14 for the same reason. This costs compile-time format checking inside
+# this target only: spdlog is a PRIVATE include directory of ouster_client.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_definitions(ouster_client PRIVATE FMT_CONSTEVAL=)
+endif()
+
 target_include_directories(ouster_client SYSTEM
   PUBLIC
       $<INSTALL_INTERFACE:include/optional-lite>
